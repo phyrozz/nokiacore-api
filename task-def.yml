@@ -1,0 +1,23 @@
+family: nokiacore-encoder-task
+networkMode: awsvpc
+requiresCompatibilities:
+  - FARGATE
+cpu: "2048"
+memory: "4096"
+executionRoleArn: "arn:aws:iam::549726193214:role/ecsTaskExecutionRole"
+taskRoleArn: "arn:aws:iam::549726193214:role/ecsTaskExecutionRole"
+containerDefinitions:
+  - name: ffmpeg
+    image: 549726193214.dkr.ecr.ap-southeast-1.amazonaws.com/nokiacore-ffmpeg:latest
+    essential: true
+    environment:
+      - name: INPUT_BUCKET
+        value: nokiacore-input-dev
+      - name: OUTPUT_BUCKET
+        value: nokiacore-output-dev
+    logConfiguration:
+      logDriver: awslogs
+      options:
+        awslogs-group: /ecs/nokiacore-encoder
+        awslogs-region: ap-southeast-1
+        awslogs-stream-prefix: ffmpeg

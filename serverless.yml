@@ -1,0 +1,93 @@
+service: nokiacore-encoder
+
+provider:
+  name: aws
+  runtime: python3.13
+  region: ap-southeast-1
+  stage: dev
+  memorySize: 512
+  timeout: 10
+
+  environment:
+    INPUT_BUCKET: nokiacore-input-${sls:stage}
+    OUTPUT_BUCKET: nokiacore-output-${sls:stage}
+
+    ECS_CLUSTER: ${ssm:/nokiacore/ecs/cluster}
+    ECS_TASK_DEFINITION: ${ssm:/nokiacore/ecs/taskDefinition}
+    ECS_SUBNETS: ${ssm:/nokiacore/ecs/subnets}
+    ECS_SECURITY_GROUP: ${ssm:/nokiacore/ecs/securityGroup}
+
+  iam:
+    role:
+      statements:
+        # S3 access
+        - Effect: Allow
+          Action:
+            - s3:PutObject
+            - s3:GetObject
+            - s3:HeadObject
+          Resource:
+            - arn:aws:s3:::nokiacore-input-${sls:stage}/*
+            - arn:aws:s3:::nokiacore-output-${sls:stage}/*
+
+        # ECS permissions
+        - Effect: Allow
+          Action:
+            - ecs:RunTask
+            - ecs:DescribeTasks
+          Resource: "*"
+
+        # required to launch Fargate tasks
+        - Effect: Allow
+          Action:
+            - iam:PassRole
+          Resource: "*"
+
+functions:
+  createUploadUrl:
+    handler: handlers.create_upload_url
+    events:
+      - http:
+          path: /upload-url
+          method: post
+          cors:
+            origin: "*"
+
+  startConversion:
+    handler: handlers.start_conversion
+    events:
+      - http:
+          path: /convert
+          method: post
+          cors:
+            origin: "*"
+
+  jobStatus:
+    handler: handlers.job_status
+    events:
+      - http:
+          path: /status/{taskArn}
+          method: get
+          cors:
+            origin: "*"
+
+resources:
+  Resources:
+    InputBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: nokiacore-input-${sls:stage}
+        CorsConfiguration:
+          CorsRules:
+            - AllowedOrigins:
+                - "*"
+              AllowedMethods:
+                - PUT
+                - POST
+              AllowedHeaders:
+                - "*"
+
+    OutputBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: nokiacore-output-${sls:stage}
